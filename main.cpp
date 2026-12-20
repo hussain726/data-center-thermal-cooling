@@ -316,14 +316,15 @@ void runSimulationStep(DataCenter* dc) {
 // Initializes the dynamic 1D array of CoolingUnit structs with codes CU-01..N.
 // Parameters: dc - pointer to DataCenter whose units array is initialized.
 void initCoolingUnits(DataCenter* dc) {
+    const char* digits = "0123456789";
     dc->units = new CoolingUnit[dc->numUnits];
     for (int i = 0; i < dc->numUnits; i++) {
         int id = i + 1;
         dc->units[i].code[0] = 'C';
         dc->units[i].code[1] = 'U';
         dc->units[i].code[2] = '-';
-        dc->units[i].code[3] = '0' + (id / 10);
-        dc->units[i].code[4] = '0' + (id % 10);
+        dc->units[i].code[3] = digits[id / 10];
+        dc->units[i].code[4] = digits[id % 10];
         dc->units[i].code[5] = '\0';
         dc->units[i].row = 0;
         dc->units[i].col = 0;
@@ -909,21 +910,30 @@ void writeAsciiGridToStream(ostream& out, const DataCenter* dc) {
     out << "Legend: . Normal | ! Warning | X Critical | + Broken | U Unit\n";
 }
 
-// [M7] Prints Final Report to console and saves summary + grid to report file.
+// [M7] Prints Final Report to console, saves to file, and verifies save.
 // Parameters: dc - read-only state; isGameOver - true on shutdown, false exit.
 void generateFinalReport(const DataCenter* dc, bool isGameOver) {
     cout << "\n";
     writeReportStream(cout, dc, isGameOver);
 
-    ofstream outFile("thermal_report.txt");
-    if (outFile.is_open()) {
-        writeReportStream(outFile, dc, isGameOver);
-        writeAsciiGridToStream(outFile, dc);
-        outFile.close();
-        cout << "Report successfully saved to \"thermal_report.txt\".\n";
+    ofstream outFile("Thermal_statsreport.txt");
+    if (!outFile.is_open()) {
+        cout << "Error: Could not open \"Thermal_statsreport.txt\" for writing.\n";
+        return;
+    }
+    writeReportStream(outFile, dc, isGameOver);
+    writeAsciiGridToStream(outFile, dc);
+    bool writeOk = !outFile.fail();
+    outFile.close();
+
+    ifstream checkFile("Thermal_statsreport.txt");
+    if (writeOk && checkFile.is_open()) {
+        checkFile.close();
+        cout << "Safety Check: File was successfully saved to "
+             << "\"Thermal_statsreport.txt\".\n";
     }
     else {
-        cout << "Error: Could not open \"thermal_report.txt\" for writing.\n";
+        cout << "Error: File could not be saved to \"Thermal_statsreport.txt\".\n";
     }
 }
 
@@ -936,7 +946,7 @@ bool runSimulationLoop(DataCenter* dc) {
         displayGrid(dc);
         if (dc->brokenCount >= dc->maxBroken) {
             cout << "\n****************************************************\n";
-            cout << "        GAME OVER - DATA CENTER SHUTDOWN!\n";
+            cout << "  DATA CENTER MELTDOWN OCCURED NO LONGER OPERATIONAL!\n";
             cout << "  Broken racks reached limit (" << dc->brokenCount
                 << " / " << dc->maxBroken << ").\n";
             cout << "****************************************************\n";
